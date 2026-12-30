@@ -21,7 +21,7 @@ export default async function ReelsPage({
   const db = getDb();
   const reelRows = db
     .prepare(
-      "SELECT id FROM courses WHERE status = 'published' AND promo_reel_url IS NOT NULL AND promo_reel_url != '' ORDER BY featured DESC, student_count DESC, created_at DESC"
+      "SELECT id FROM courses WHERE status = 'published' AND promo_reel_url IS NOT NULL AND promo_reel_url != '' ORDER BY featured DESC, (SELECT COUNT(*) FROM enrollments e WHERE e.course_id = courses.id) DESC, created_at DESC"
     )
     .all() as { id: string }[];
   const reelIds = new Set(reelRows.map((r) => String(r.id)));
