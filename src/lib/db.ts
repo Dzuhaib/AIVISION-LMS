@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import Database from "better-sqlite3";
 import { seedDatabase } from "./seed";
@@ -275,11 +276,35 @@ declare global {
   var __svDb: DB | undefined;
 }
 
+function resolveDbPath(): string {
+  const configured = process.env.DATABASE_PATH?.trim();
+  if (configured) return configured;
+
+  const localDir = path.join(process.cwd(), ".data");
+  const isServerless = Boolean(
+    process.env.NETLIFY ||
+      process.env.AWS_LAMBDA_FUNCTION_NAME ||
+      process.env.LAMBDA_TASK_ROOT ||
+      process.env.VERCEL
+  );
+
+  if (!isServerless) {
+    try {
+      fs.mkdirSync(localDir, { recursive: true });
+      fs.accessSync(localDir, fs.constants.W_OK);
+      return path.join(localDir, "lms.db");
+    } catch {
+      // Fall through to the writable temp directory.
+    }
+  }
+
+  return path.join(os.tmpdir(), "smartvision-lms", "lms.db");
+}
+
 export function getDb(): DB {
   if (globalThis.__svDb) return globalThis.__svDb;
 
-  const dbPath =
-    process.env.DATABASE_PATH ?? path.join(process.cwd(), ".data", "lms.db");
+  const dbPath = resolveDbPath();
   fs.mkdirSync(path.dirname(dbPath), { recursive: true });
 
   const db = new Database(dbPath);
